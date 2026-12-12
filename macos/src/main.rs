@@ -1,17 +1,17 @@
 //! Portolano per Mac: una finestra AppKit nativa. Impaginazione e testi stanno in
-//! `portolano-nucleo`; qui il documento impaginato arriva come PDF e lo mostra PDFKit,
-//! lo stesso motore di Anteprima (testo selezionabile, collegamenti, zoom col pinch).
+//! `portolano-nucleo`, il contorno comune (menu, trascinamento, scelta dei file) in
+//! `rustbox`; qui il documento impaginato arriva come PDF e lo mostra PDFKit, lo stesso
+//! motore di Anteprima (testo selezionabile, collegamenti, zoom col pinch).
 
 #[cfg(target_os = "macos")]
 mod finestra;
-#[cfg(target_os = "macos")]
-mod menu;
 #[cfg(target_os = "macos")]
 mod testi;
 
 #[cfg(target_os = "macos")]
 fn main() {
-    portolano_nucleo::lingua::inizializza(&sys_locale::get_locales().collect::<Vec<_>>());
+    let lingua = rustbox::mac::lingua_del_mac("PORTOLANO_LINGUA");
+    portolano_nucleo::lingua::inizializza(&[lingua.codice()]);
     finestra::avvia();
 }
 

@@ -5,33 +5,28 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use dispatch2::DispatchQueue;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
-use objc2::{AnyThread, ClassType, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{AnyThread, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAlert, NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate,
-    NSAutoresizingMaskOptions, NSBackingStoreType, NSButton, NSColor, NSDragOperation,
-    NSDraggingInfo, NSFont, NSFontWeightSemibold, NSLayoutAttribute, NSModalResponseOK,
-    NSOpenPanel, NSPasteboardTypeFileURL, NSProgressIndicator, NSProgressIndicatorStyle,
-    NSStackView, NSTextField, NSUserInterfaceLayoutOrientation, NSView, NSWindow,
-    NSWindowStyleMask,
+    NSAlert, NSApplication, NSApplicationDelegate, NSAutoresizingMaskOptions, NSBackingStoreType,
+    NSColor, NSFont, NSFontWeightSemibold, NSLayoutAttribute, NSProgressIndicator,
+    NSProgressIndicatorStyle, NSTextField, NSView, NSWindow, NSWindowStyleMask,
 };
-use objc2_foundation::{
-    MainThreadMarker, NSArray, NSData, NSNotification, NSPoint, NSRect, NSSize, NSString, NSURL,
-};
+use objc2_foundation::{MainThreadMarker, NSArray, NSData, NSNotification, NSPoint, NSRect, NSSize, NSURL};
 use objc2_pdf_kit::{PDFDisplayMode, PDFDocument, PDFView};
 use portolano_nucleo::lingua::n_pagine;
 use portolano_nucleo::{Documento, Testo, t};
+use rustbox::mac::{self as rb, Barra, Bersaglio, Voce, ns};
 
-use crate::testi::c;
+use crate::testi::{c, lingua};
 
 /// Le estensioni che Portolano apre.
 const ESTENSIONI: [&str; 3] = ["md", "markdown", "txt"];
 
 struct Stato {
     finestra: Retained<NSWindow>,
-    contenitore: Retained<Contenitore>,
+    contenitore: Retained<Bersaglio>,
     pdf: Option<Retained<PDFView>>,
     percorso: Option<PathBuf>,
     /// Cresce a ogni apertura: un'impaginazione superata da una più recente si scarta.
@@ -42,10 +37,6 @@ thread_local! {
     static STATO: RefCell<Option<Stato>> = const { RefCell::new(None) };
     /// File chiesti dal Finder prima che la finestra esista.
     static IN_ATTESA: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
-}
-
-fn ns(s: &str) -> Retained<NSString> {
-    NSString::from_str(s)
 }
 
 define_class!(
@@ -74,8 +65,12 @@ define_class!(
 
         #[unsafe(method(application:openURLs:))]
         fn apri_dal_finder(&self, _: &NSApplication, urls: &NSArray<NSURL>) {
-            if let Some(p) = urls.iter().find_map(|u| percorso_di(&u)) {
-                apri_o_aspetta(p);
+            if let Some(p) = urls.iter().find_map(|u| u.path().map(|p| PathBuf::from(p.to_string()))) {
+                if STATO.with_borrow(Option::is_some) {
+                    apri(p);
+                } else {
+                    IN_ATTESA.set(Some(p));
+                }
             }
         }
 
@@ -88,7 +83,9 @@ define_class!(
     impl Delegato {
         #[unsafe(method(apri:))]
         fn comando_apri(&self, _: Option<&AnyObject>) {
-            scegli(self.mtm());
+            if let Some(p) = rb::scegli_file(self.mtm(), &c(Testo::DocumentiMarkdown), &ESTENSIONI) {
+                apri(p);
+            }
         }
 
         #[unsafe(method(ricarica:))]
@@ -116,76 +113,6 @@ impl Delegato {
     }
 }
 
-define_class!(
-    /// Il fondo della finestra: riceve i file trascinati e tiene la vista del momento.
-    #[unsafe(super(NSView))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "PortolanoContenitore"]
-    struct Contenitore;
-
-    impl Contenitore {
-        #[unsafe(method(draggingEntered:))]
-        fn entra(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
-            if file_trascinato(info).is_some() {
-                NSDragOperation::Copy
-            } else {
-                NSDragOperation::None
-            }
-        }
-
-        #[unsafe(method(performDragOperation:))]
-        fn rilascia(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
-            match file_trascinato(info) {
-                Some(p) => {
-                    apri(p);
-                    true
-                }
-                None => false,
-            }
-        }
-    }
-);
-
-impl Contenitore {
-    fn new(mtm: MainThreadMarker, cornice: NSRect) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(());
-        let v: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: cornice] };
-        let tipi = NSArray::from_slice(&[unsafe { NSPasteboardTypeFileURL }]);
-        v.registerForDraggedTypes(&tipi);
-        v
-    }
-
-    /// Mette `vista` al posto di quella di prima.
-    fn mostra(&self, vista: &NSView) {
-        for vecchia in self.subviews().iter() {
-            vecchia.removeFromSuperview();
-        }
-        self.addSubview(vista);
-    }
-}
-
-fn percorso_di(url: &NSURL) -> Option<PathBuf> {
-    url.path().map(|p| PathBuf::from(p.to_string()))
-}
-
-fn file_trascinato(info: &ProtocolObject<dyn NSDraggingInfo>) -> Option<PathBuf> {
-    let tavola = info.draggingPasteboard();
-    let classi = NSArray::from_slice(&[NSURL::class()]);
-    let oggetti = unsafe { tavola.readObjectsForClasses_options(&classi, None) }?;
-    oggetti
-        .iter()
-        .filter_map(|o| o.downcast::<NSURL>().ok())
-        .find_map(|u| percorso_di(&u))
-}
-
-fn apri_o_aspetta(p: PathBuf) {
-    if STATO.with_borrow(Option::is_some) {
-        apri(p);
-    } else {
-        IN_ATTESA.set(Some(p));
-    }
-}
-
 fn crea_finestra(mtm: MainThreadMarker) {
     let cornice = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(900.0, 1000.0));
     let stile = NSWindowStyleMask::Titled
@@ -208,9 +135,13 @@ fn crea_finestra(mtm: MainThreadMarker) {
     // Posizione e misura si ricordano tra un'apertura e l'altra.
     finestra.setFrameAutosaveName(&ns("Portolano"));
 
-    let contenitore = Contenitore::new(mtm, cornice);
+    let contenitore = Bersaglio::new(mtm, |file| {
+        if let Some(p) = file.into_iter().next() {
+            apri(p);
+        }
+    });
     finestra.setContentView(Some(&contenitore));
-    contenitore.mostra(&accoglienza(mtm, false, contenitore.bounds()));
+    mostra_in(&contenitore, &accoglienza(mtm, false, contenitore.bounds()));
     finestra.makeKeyAndOrderFront(None);
 
     STATO.set(Some(Stato {
@@ -222,12 +153,22 @@ fn crea_finestra(mtm: MainThreadMarker) {
     }));
 }
 
+/// Mette `vista` nel contenitore al posto di quella di prima.
+fn mostra_in(contenitore: &NSView, vista: &NSView) {
+    for vecchia in contenitore.subviews().iter() {
+        vecchia.removeFromSuperview();
+    }
+    vista.setFrame(contenitore.bounds());
+    vista.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    contenitore.addSubview(vista);
+}
+
 /// L'invito a trascinare un documento, o la rotellina mentre si impagina.
 fn accoglienza(mtm: MainThreadMarker, impagino: bool, spazio: NSRect) -> Retained<NSView> {
-    let pila = NSStackView::new(mtm);
-    pila.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
+    let pila = rb::pila(mtm, true, 12.0);
     pila.setAlignment(NSLayoutAttribute::CenterX);
-    pila.setSpacing(12.0);
     if impagino {
         let ruota = NSProgressIndicator::new(mtm);
         ruota.setStyle(NSProgressIndicatorStyle::Spinning);
@@ -236,19 +177,10 @@ fn accoglienza(mtm: MainThreadMarker, impagino: bool, spazio: NSRect) -> Retaine
         pila.addArrangedSubview(&NSTextField::labelWithString(&ns(t(Testo::Impagino)), mtm));
     } else {
         let titolo = NSTextField::labelWithString(&ns(t(Testo::TrascinaQui)), mtm);
-        titolo.setFont(Some(&NSFont::systemFontOfSize_weight(22.0, unsafe {
-            NSFontWeightSemibold
-        })));
+        titolo.setFont(Some(&NSFont::systemFontOfSize_weight(22.0, unsafe { NSFontWeightSemibold })));
         let sotto = NSTextField::labelWithString(&ns(t(Testo::CosaApre)), mtm);
         sotto.setTextColor(Some(&NSColor::secondaryLabelColor()));
-        let bottone = unsafe {
-            NSButton::buttonWithTitle_target_action(
-                &ns(t(Testo::ApriDocumento)),
-                None,
-                Some(sel!(apri:)),
-                mtm,
-            )
-        };
+        let bottone = rb::pulsante(mtm, t(Testo::ApriDocumento), None, None, sel!(apri:));
         bottone.setKeyEquivalent(&ns("\r"));
         pila.addArrangedSubview(&titolo);
         pila.addArrangedSubview(&sotto);
@@ -258,11 +190,10 @@ fn accoglienza(mtm: MainThreadMarker, impagino: bool, spazio: NSRect) -> Retaine
     let misura = pila.fittingSize();
     let fondo = NSView::new(mtm);
     fondo.setFrame(spazio);
-    let b = fondo.bounds();
     pila.setFrame(NSRect::new(
         NSPoint::new(
-            (b.size.width - misura.width) / 2.0,
-            (b.size.height - misura.height) / 2.0,
+            (spazio.size.width - misura.width) / 2.0,
+            (spazio.size.height - misura.height) / 2.0,
         ),
         misura,
     ));
@@ -273,31 +204,7 @@ fn accoglienza(mtm: MainThreadMarker, impagino: bool, spazio: NSRect) -> Retaine
             | NSAutoresizingMaskOptions::ViewMaxYMargin,
     );
     fondo.addSubview(&pila);
-    riempi(&fondo);
     fondo
-}
-
-fn riempi(vista: &NSView) {
-    vista.setAutoresizingMask(
-        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
-    );
-}
-
-/// La finestra di scelta del file, come foglio attaccato alla finestra.
-fn scegli(mtm: MainThreadMarker) {
-    let pannello = NSOpenPanel::openPanel(mtm);
-    pannello.setMessage(Some(&ns(&c(Testo::DocumentiMarkdown))));
-    pannello.setCanChooseDirectories(false);
-    pannello.setAllowsMultipleSelection(false);
-    #[allow(deprecated)]
-    pannello.setAllowedFileTypes(Some(&NSArray::from_retained_slice(
-        &ESTENSIONI.map(ns),
-    )));
-    if pannello.runModal() == NSModalResponseOK {
-        if let Some(p) = pannello.URL().and_then(|u| percorso_di(&u)) {
-            apri(p);
-        }
-    }
 }
 
 /// Impagina il file su un altro thread e intanto mostra la rotellina.
@@ -308,7 +215,7 @@ fn apri(percorso: PathBuf) {
         s.giro += 1;
         s.percorso = Some(percorso.clone());
         if s.pdf.is_none() {
-            s.contenitore.mostra(&accoglienza(mtm, true, s.contenitore.bounds()));
+            mostra_in(&s.contenitore, &accoglienza(mtm, true, s.contenitore.bounds()));
         }
         imposta_titolo(&s.finestra, &percorso, None);
         Some(s.giro)
@@ -318,7 +225,7 @@ fn apri(percorso: PathBuf) {
         let risultato = Documento::apri(&percorso)
             .and_then(|d| Ok((d.pdf()?, d.quante())))
             .map_err(|e| format!("{e:#}"));
-        DispatchQueue::main().exec_async(move || mostra(giro, risultato));
+        rb::sul_principale(move || mostra(giro, risultato));
     });
 }
 
@@ -344,7 +251,7 @@ fn mostra(giro: u64, risultato: Result<(Vec<u8>, usize), String>) {
             Ok(r) => r,
             Err(e) => {
                 if s.pdf.is_none() {
-                    s.contenitore.mostra(&accoglienza(mtm, false, s.contenitore.bounds()));
+                    mostra_in(&s.contenitore, &accoglienza(mtm, false, s.contenitore.bounds()));
                 }
                 let avviso = NSAlert::new(mtm);
                 avviso.setMessageText(&ns(t(Testo::NonSiApre)));
@@ -353,22 +260,19 @@ fn mostra(giro: u64, risultato: Result<(Vec<u8>, usize), String>) {
                 return;
             }
         };
-        let documento = unsafe {
-            PDFDocument::initWithData(PDFDocument::alloc(), &NSData::with_bytes(&dati))
-        };
+        let documento = unsafe { PDFDocument::initWithData(PDFDocument::alloc(), &NSData::with_bytes(&dati)) };
         let Some(documento) = documento else { return };
 
         let pdf = match &s.pdf {
             Some(pdf) => pdf.clone(),
             None => {
                 let pdf = unsafe { PDFView::initWithFrame(PDFView::alloc(mtm), s.contenitore.bounds()) };
-                riempi(&pdf);
                 unsafe {
                     pdf.setDisplayMode(PDFDisplayMode::SinglePageContinuous);
                     pdf.setDisplaysPageBreaks(true);
                     pdf.setAutoScales(true);
                 }
-                s.contenitore.mostra(&pdf);
+                mostra_in(&s.contenitore, &pdf);
                 s.pdf = Some(pdf.clone());
                 pdf
             }
@@ -398,11 +302,21 @@ fn mostra(giro: u64, risultato: Result<(Vec<u8>, usize), String>) {
 }
 
 pub fn avvia() {
-    let mtm = MainThreadMarker::new().expect("Portolano parte dal thread principale");
-    let app = NSApplication::sharedApplication(mtm);
-    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    let mtm = rb::principale();
     let delegato = Delegato::new(mtm);
-    app.setDelegate(Some(ProtocolObject::from_ref(&*delegato)));
-    crate::menu::crea(mtm, &app);
-    app.run();
+    rb::avvia(mtm, ProtocolObject::from_ref(&*delegato), |app| {
+        Barra::nuova(mtm, "Portolano", lingua(), None)
+            .archivio(vec![
+                Voce::new(format!("{}…", c(Testo::Apri)), sel!(apri:), "o"),
+                Voce::new(c(Testo::Ricarica), sel!(ricarica:), "r"),
+            ])
+            .composizione()
+            .vista(vec![
+                Voce::new(c(Testo::Ingrandisci), sel!(zoomIn:), "+"),
+                Voce::new(c(Testo::Riduci), sel!(zoomOut:), "-"),
+                Voce::new(c(Testo::PaginaIntera), sel!(adatta:), "0"),
+            ])
+            .finestra()
+            .installa(app);
+    });
 }
