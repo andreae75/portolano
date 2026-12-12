@@ -1,0 +1,19 @@
+[package]
+name = "portolano-macos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Visualizzatore di documenti Markdown impaginati come un libro"
+
+[[bin]]
+name = "Portolano"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+portolano-nucleo = { path = "../nucleo" }
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-pdf-kit = "0.3"
+sys-locale = "0.3"

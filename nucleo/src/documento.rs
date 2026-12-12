@@ -66,6 +66,13 @@ impl Documento {
             .encode_png()
             .unwrap_or_default()
     }
+
+    /// Tutto il documento in PDF: lo usa la finestra del Mac, che lo mostra con PDFKit
+    /// (testo selezionabile, collegamenti attivi, zoom nitido a ogni misura).
+    pub fn pdf(&self) -> Result<Vec<u8>> {
+        typst_pdf::pdf(&self.pagine, &typst_pdf::PdfOptions::default())
+            .map_err(|e| anyhow!("{e:?}"))
+    }
 }
 
 #[cfg(test)]
@@ -80,5 +87,6 @@ mod prove {
         let (larga, alta) = d.misure(0);
         assert!((larga - 595.3).abs() < 1.0 && (alta - 841.9).abs() < 1.0);
         assert!(d.immagine(0, 1.0).starts_with(b"\x89PNG"));
+        assert!(d.pdf().unwrap().starts_with(b"%PDF"));
     }
 }

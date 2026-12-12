@@ -7,7 +7,8 @@ L'impaginazione la fa [Typst](https://typst.app), dentro il programma: niente da
 Fa parte di **Rustbox**, una raccolta di programmini in Rust: [Pescatore](https://github.com/andreae75/pescatore) (scarica gallerie), [Retino](https://github.com/andreae75/retino) (legge i fumetti), [Ferry](https://github.com/andreae75/ferry) (copia e sposta file) e [Rustabile](https://github.com/andreae75/rustabile) (musica).
 
 Come gli altri: una parte comune (`nucleo/`, Typst e i testi in sei lingue) e una finestra per
-sistema. C'è quella per Windows (`winui/`, WinUI 3); quella GTK4 per Linux e Mac è da fare.
+sistema: Windows (`winui/`, WinUI 3) e Mac (`macos/`, AppKit nativo, con le pagine mostrate da
+PDFKit come in Anteprima). Quella GTK4 per Linux è da fare.
 
 ## Comandi
 
@@ -19,6 +20,10 @@ sistema. C'è quella per Windows (`winui/`, WinUI 3); quella GTK4 per Linux e Ma
 | Rileggere il file dopo averlo modificato | F5 |
 | Schermo intero | F11 o Alt+Invio; Esc per uscire |
 
+Sul Mac i comandi sono nei menu, con i tasti soliti: ⌘O apre, ⌘R ricarica, ⌘+ e ⌘− ingrandiscono e
+rimpiccioliscono (anche col pinch sul trackpad), ⌘0 torna alla larghezza della finestra, ⌃⌘F
+schermo intero. Il testo si seleziona e si copia, i collegamenti si aprono col clic.
+
 ## Lingue
 
 Italiano, inglese, tedesco, spagnolo, francese e portoghese, scelta da quella del sistema
@@ -28,5 +33,8 @@ Italiano, inglese, tedesco, spagnolo, francese e portoghese, scelta da quella de
 
 `cargo build --release -p portolano-winui` produce un solo `Portolano.exe`, che usa il
 Windows App Runtime 2 già installato; va con gli altri in `C:\Bin\Rustbox`.
+
+Sul Mac `macos/crea-app.sh` compila e crea `Portolano.app` (con icona e firma locale) e la mette
+con gli altri in `~/Applications/Rustbox`; da lì il Finder la propone in «Apri con» per i file `.md`.
 
 Il codice è scritto con l'aiuto dell'IA (Claude). Licenza MIT.
