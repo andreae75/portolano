@@ -1,0 +1,13 @@
+[package]
+name = "portolano-nucleo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1"
+markdown-to-typst = { version = "0.3", features = ["bundled-typst"] }
+typst = "0.15"
+typst-as-lib = { version = "0.17", features = ["typst-kit-fonts", "typst-kit-embed-fonts"] }
+typst-layout = "0.15"
+typst-render = "0.15"

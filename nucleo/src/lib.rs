@@ -1,0 +1,9 @@
+//! La parte comune di Portolano: il Markdown impaginato da Typst in pagine
+//! come quelle di un PDF, e i testi dell'interfaccia nelle sei lingue.
+//! Le finestre (WinUI su Windows, GTK4 su Linux e Mac) mostrano solo le pagine.
+
+mod documento;
+pub mod lingua;
+
+pub use documento::Documento;
+pub use lingua::{Testo, t};
