@@ -21,8 +21,13 @@ sistema. C'è quella per Windows (`winui/`, WinUI 3); quella GTK4 per Linux e Ma
 
 ## Lingue
 
-Italiano, inglese, tedesco, spagnolo, francese e portoghese, scelta da quella del sistema
-(su Windows prima quella regionale). Per provarne un'altra: variabile `PORTOLANO_LINGUA=de`.
+Italiano, inglese, tedesco, spagnolo, francese e portoghese: quella scelta in Plancia, o quella
+del sistema (su Windows prima quella regionale). Per provarne un'altra: variabile `RUSTBOX_LINGUA=de`.
+
+## Impostazioni
+
+Stanno in Plancia, il pannello di Rustbox: l'icona con l'ingranaggio in basso a destra la apre
+alla pagina di Portolano. Formato della pagina (A4, Lettera, A5) e «solo una copia aperta».
 
 ## Installazione
 

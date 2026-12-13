@@ -1,5 +1,5 @@
 //! Quello che windows-reactor non offre e chiediamo direttamente a Windows:
-//! l'icona della finestra, i tasti, Ctrl+rotella, i file trascinati, lo schermo intero.
+//! i tasti, Ctrl+rotella, i file trascinati, lo schermo intero.
 //! (La rotella da sola e PagSu/PagGiù fanno scorrere le pagine: ci pensa WinUI.)
 
 use std::path::PathBuf;
@@ -10,7 +10,6 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
 };
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -20,13 +19,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, EnumChildWindows, EnumThreadWindows, GWL_STYLE, GetClientRect,
-    GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, HWND_TOP, ICON_BIG, ICON_SMALL, IMAGE_ICON,
-    IsWindowVisible, LR_SHARED, LoadImageW, MSG, PM_REMOVE, SM_CXICON, SM_CXSMICON,
-    SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SendMessageW, SetWindowLongPtrW, SetWindowPos,
-    SetWindowsHookExW, WH_GETMESSAGE, WM_DROPFILES, WM_KEYDOWN, WM_MOUSEWHEEL, WM_NULL, WM_SETICON,
-    WM_SYSKEYDOWN, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    GetWindowLongPtrW, GetWindowRect, HWND_TOP, IsWindowVisible, MSG, PM_REMOVE, SWP_FRAMECHANGED,
+    SWP_NOOWNERZORDER, SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, WH_GETMESSAGE,
+    WM_DROPFILES, WM_KEYDOWN, WM_MOUSEWHEEL, WM_NULL, WM_SYSKEYDOWN, WS_OVERLAPPEDWINDOW, WS_POPUP,
 };
-use windows::core::{BOOL, PCWSTR};
+use windows::core::BOOL;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Comando {
@@ -112,42 +109,16 @@ fn finestra() -> Option<HWND> {
     trovata
 }
 
-/// L'icona dentro l'eseguibile (la mette `build.rs` con il numero 1), a ogni finestra del thread.
-pub fn icona() {
-    unsafe extern "system" fn a_una(h: HWND, _: LPARAM) -> BOOL {
-        unsafe {
-            let Ok(modulo) = GetModuleHandleW(None) else {
-                return false.into();
-            };
-            for (tipo, misura) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
-                let lato = GetSystemMetrics(misura);
-                if let Ok(icona) = LoadImageW(
-                    Some(modulo.into()),
-                    PCWSTR(1 as *const u16),
-                    IMAGE_ICON,
-                    lato,
-                    lato,
-                    LR_SHARED,
-                ) {
-                    SendMessageW(
-                        h,
-                        WM_SETICON,
-                        Some(WPARAM(tipo as usize)),
-                        Some(LPARAM(icona.0 as isize)),
-                    );
-                }
-            }
-        }
-        true.into()
-    }
-    unsafe {
-        let _ = EnumThreadWindows(GetCurrentThreadId(), Some(a_una), LPARAM(0));
-    }
-}
-
 static INVIA: OnceLock<Mutex<mpsc::Sender<Comando>>> = OnceLock::new();
 /// La rotella dei touchpad manda tanti scatti piccoli: uno zoom ogni scatto intero (120).
 static ROTELLA: AtomicI32 = AtomicI32::new(0);
+
+/// Manda un comando alla finestra come se venisse dalla tastiera (per i file degli altri avvii).
+pub fn invia(c: Comando) {
+    if let Some(tx) = INVIA.get() {
+        let _ = tx.lock().map(|tx| tx.send(c));
+    }
+}
 
 /// Guarda i messaggi di tastiera e rotella del thread della finestra; toglie solo Ctrl+rotella,
 /// che altrimenti farebbe anche scorrere.

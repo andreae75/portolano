@@ -1,69 +1,7 @@
-//! Traduzioni dell'interfaccia: italiano, inglese, tedesco, spagnolo, francese,
-//! portoghese (europeo), come negli altri programmi di Rustbox.
-//!
-//! La lingua si sceglie da quella del sistema (la finestra la passa a
-//! `inizializza`); se non è una delle sei si usa l'inglese.
-//! Per provarne un'altra: `PORTOLANO_LINGUA=de`.
+//! I testi dell'interfaccia nelle sei lingue di Rustbox. La lingua la sceglie
+//! `rustbox::lingua` (Plancia o il sistema).
 
-use std::sync::OnceLock;
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Lingua {
-    It,
-    En,
-    De,
-    Es,
-    Fr,
-    Pt,
-}
-
-impl Lingua {
-    fn da_codice(codice: &str) -> Option<Self> {
-        match codice.get(..2)?.to_ascii_lowercase().as_str() {
-            "it" => Some(Lingua::It),
-            "en" => Some(Lingua::En),
-            "de" => Some(Lingua::De),
-            "es" => Some(Lingua::Es),
-            "fr" => Some(Lingua::Fr),
-            "pt" => Some(Lingua::Pt),
-            _ => None,
-        }
-    }
-
-    /// Il codice ISO, che Typst usa per la sillabazione e le virgolette.
-    pub fn codice(self) -> &'static str {
-        match self {
-            Lingua::It => "it",
-            Lingua::En => "en",
-            Lingua::De => "de",
-            Lingua::Es => "es",
-            Lingua::Fr => "fr",
-            Lingua::Pt => "pt",
-        }
-    }
-}
-
-static LINGUA: OnceLock<Lingua> = OnceLock::new();
-
-/// Sceglie la lingua, una volta sola, all'avvio: la variabile `PORTOLANO_LINGUA`,
-/// poi quelle del sistema in ordine di preferenza.
-pub fn inizializza<S: AsRef<str>>(di_sistema: &[S]) {
-    LINGUA.get_or_init(|| {
-        std::env::var("PORTOLANO_LINGUA")
-            .ok()
-            .and_then(|v| Lingua::da_codice(&v))
-            .or_else(|| {
-                di_sistema
-                    .iter()
-                    .find_map(|nome| Lingua::da_codice(nome.as_ref()))
-            })
-            .unwrap_or(Lingua::En)
-    });
-}
-
-pub fn lingua() -> Lingua {
-    LINGUA.get().copied().unwrap_or(Lingua::En)
-}
+pub use rustbox::{Lingua, lingua};
 
 /// Ogni testo dell'interfaccia ha una voce qui.
 #[derive(Clone, Copy)]
@@ -80,6 +18,7 @@ pub enum Testo {
     DocumentiMarkdown,
     NonSiApre,
     Impagino,
+    Impostazioni,
 }
 
 pub fn t(testo: Testo) -> &'static str {
@@ -182,6 +121,14 @@ pub fn t(testo: Testo) -> &'static str {
             Es => "Maquetando…",
             Fr => "Mise en page…",
             Pt => "A paginar…",
+        },
+        Impostazioni => match l {
+            It => "Impostazioni (Plancia)",
+            En => "Settings (Plancia)",
+            De => "Einstellungen (Plancia)",
+            Es => "Ajustes (Plancia)",
+            Fr => "Réglages (Plancia)",
+            Pt => "Definições (Plancia)",
         },
     }
 }

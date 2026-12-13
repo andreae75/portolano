@@ -3,13 +3,14 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow};
 use markdown_to_typst::bundled::font_store;
 use markdown_to_typst::convert::{ConvertOptions, markdown_to_typst};
+use rustbox::impostazioni::Ini;
 use typst::diag::Warned;
 use typst::utils::Scalar;
 use typst_as_lib::TypstEngine;
 use typst_layout::PagedDocument;
 
-/// La pagina: A4 con i margini di un libro, testo giustificato.
-const IMPAGINAZIONE: &str = r##"#set page(paper: "a4", margin: (x: 2.4cm, y: 2.6cm), numbering: "1")
+/// La pagina: il formato scelto in Plancia (A4 se non c'è), i margini di un libro, testo giustificato.
+const IMPAGINAZIONE: &str = r##"#set page(paper: "FORMATO", margin: (x: 2.4cm, y: 2.6cm), numbering: "1")
 #set text(size: 11pt, lang: "LINGUA")
 #set par(justify: true, leading: 0.7em)
 #show heading: set block(above: 1.4em, below: 0.8em)
@@ -35,7 +36,15 @@ impl Documento {
         let mut opzioni = ConvertOptions::new(cartella);
         let typst = markdown_to_typst(markdown, &mut opzioni).typst;
         let lingua = crate::lingua::lingua().codice();
-        let sorgente = IMPAGINAZIONE.replace("LINGUA", lingua) + &typst;
+        // Solo i formati che Plancia offre: un valore strano nel file non arriva a Typst.
+        let formato = match Ini::di("portolano", "Portolano").leggi("pagina") {
+            Some(f @ ("a4" | "a5" | "us-letter")) => f.to_string(),
+            _ => "a4".into(),
+        };
+        let sorgente = IMPAGINAZIONE
+            .replace("LINGUA", lingua)
+            .replace("FORMATO", &formato)
+            + &typst;
         let motore = TypstEngine::builder()
             .main_file(("/portolano.typ", sorgente))
             .fonts(font_store().fonts().iter().cloned())

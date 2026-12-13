@@ -38,6 +38,8 @@ enum Messaggio {
     Rilasciato(DroppedData),
     Impaginato(Result<Vec<Pagina>, String>),
     ChiudiErrore,
+    /// L'icona delle impostazioni: apre Plancia alla pagina di Portolano.
+    Impostazioni,
 }
 
 struct Portolano {
@@ -270,6 +272,11 @@ impl Portolano {
                                     t(Testo::SchermoIntero),
                                     cmd(Comando::SchermoIntero),
                                 ),
+                                Self::pulsante(
+                                    Symbol::Setting,
+                                    t(Testo::Impostazioni),
+                                    vista.message(Messaggio::Impostazioni),
+                                ),
                             )),
                     )),
             )
@@ -328,7 +335,12 @@ impl Component for Portolano {
             Messaggio::Clic(c) => self.comando(c, contesto),
             Messaggio::Comando(None) => {}
             Messaggio::Pronta => {
-                sistema::icona();
+                rustbox::finestra::icona();
+                rustbox::unica::aggancia(|file| {
+                    if let Some(f) = file.into_iter().next() {
+                        sistema::invia(Comando::Rilasciato(f.into()));
+                    }
+                });
                 sistema::accetta_file();
                 self.zooma(self.zoom);
             }
@@ -350,6 +362,9 @@ impl Component for Portolano {
                 }
             }
             Messaggio::ChiudiErrore => self.errore = None,
+            Messaggio::Impostazioni => {
+                rustbox::plancia::apri("portolano");
+            }
         }
     }
 
@@ -398,6 +413,16 @@ impl Component for Portolano {
 }
 
 pub fn avvia() {
+    if rustbox::impostazioni::una_copia(&rustbox::impostazioni::Ini::di("portolano", "Portolano")) {
+        let file: Vec<String> = std::env::args_os()
+            .skip(1)
+            .take(1)
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        if rustbox::unica::passata_a_quella_aperta("portolano", &file) {
+            return;
+        }
+    }
     if let Err(e) = App::run_component::<Portolano>(()) {
         eprintln!("Impossibile aprire la finestra: {e}");
     }
