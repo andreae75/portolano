@@ -7,7 +7,7 @@ L'impaginazione la fa [Typst](https://typst.app), dentro il programma: niente da
 Fa parte di **Rustbox**, una raccolta di programmini in Rust: [Pescatore](https://github.com/andreae75/pescatore) (scarica gallerie), [Retino](https://github.com/andreae75/retino) (legge i fumetti), [Ferry](https://github.com/andreae75/ferry) (copia e sposta file) e [Rustabile](https://github.com/andreae75/rustabile) (musica).
 
 Come gli altri: una parte comune (`nucleo/`, Typst e i testi in sei lingue) e una finestra per
-sistema. C'è quella per Windows (`winui/`, WinUI 3); quella GTK4 per Linux e Mac è da fare.
+sistema. C'è quella per Windows (`winui/`, WinUI 3) e quella per Linux (`gtk/`, GTK4); quella per Mac è da fare.
 
 ## Comandi
 
@@ -30,6 +30,10 @@ Stanno in Plancia, il pannello di Rustbox: l'icona con l'ingranaggio in basso a 
 alla pagina di Portolano. Formato della pagina (A4, Lettera, A5) e «solo una copia aperta».
 
 ## Installazione
+
+Su Linux: `./installa.sh` compila `portolano` con GTK4 e lo mette in `~/.local/bin`, col lanciatore e l'icona.
+
+Su Windows:
 
 `cargo build --release -p portolano-winui` produce un solo `Portolano.exe`, che usa il
 Windows App Runtime 2 già installato; va con gli altri in `C:\Bin\Rustbox`.

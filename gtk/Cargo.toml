@@ -1,0 +1,15 @@
+[package]
+name = "portolano-gtk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Visualizzatore di documenti Markdown impaginati come un libro: la finestra GTK4 per Linux"
+
+[[bin]]
+name = "portolano"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+portolano-nucleo = { path = "../nucleo" }
+rustbox = { git = "https://github.com/andreae75/rustbox" }
+gtk = { version = "0.11.5", package = "gtk4", features = ["v4_12"] }

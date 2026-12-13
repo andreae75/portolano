@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Portolano
+Comment=Markdown documents laid out like a book
+Comment[it]=Documenti Markdown impaginati come un libro
+Exec=portolano %f
+Icon=io.github.andreae75.Portolano
+Terminal=false
+Categories=Office;Viewer;GTK;
+MimeType=text/markdown;
+StartupWMClass=io.github.andreae75.Portolano
