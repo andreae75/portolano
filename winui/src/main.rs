@@ -6,6 +6,8 @@
 #[cfg(windows)]
 mod finestra;
 #[cfg(windows)]
+mod scorri;
+#[cfg(windows)]
 mod sistema;
 
 #[cfg(windows)]

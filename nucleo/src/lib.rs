@@ -5,5 +5,5 @@
 mod documento;
 pub mod lingua;
 
-pub use documento::Documento;
+pub use documento::{Collegamento, Documento, Titolo, ancora, cerca_ancora, decodifica};
 pub use lingua::{Testo, t};

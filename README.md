@@ -15,6 +15,9 @@ sistema. C'è quella per Windows (`winui/`, WinUI 3); quella GTK4 per Linux e Ma
 |---|---|
 | Aprire | Trascinare il file sulla finestra, Ctrl+O, o «Apri con» |
 | Scorrere | Rotella, barre di scorrimento, PagSu/PagGiù |
+| Saltare a un capitolo | Clic sul titolo nell'indice a sinistra; Ctrl+B lo mostra o nasconde |
+| Seguire un collegamento | Clic: le parti del documento e gli altri `.md` si aprono qui, i siti nel browser |
+| Tornare indietro / avanti | Alt+← e Alt+→, i tasti laterali del mouse, o le frecce nella barra |
 | Ingrandire / rimpicciolire | Ctrl+rotella, Ctrl+ e Ctrl−; Ctrl+0 torna alla larghezza della finestra |
 | Rileggere il file dopo averlo modificato | F5 |
 | Schermo intero | F11 o Alt+Invio; Esc per uscire |

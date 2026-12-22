@@ -19,6 +19,9 @@ pub enum Testo {
     NonSiApre,
     Impagino,
     Impostazioni,
+    Indice,
+    Indietro,
+    Avanti,
 }
 
 pub fn t(testo: Testo) -> &'static str {
@@ -129,6 +132,30 @@ pub fn t(testo: Testo) -> &'static str {
             Es => "Ajustes (Plancia)",
             Fr => "Réglages (Plancia)",
             Pt => "Definições (Plancia)",
+        },
+        Indice => match l {
+            It => "Indice (Ctrl+B)",
+            En => "Contents (Ctrl+B)",
+            De => "Inhalt (Strg+B)",
+            Es => "Índice (Ctrl+B)",
+            Fr => "Sommaire (Ctrl+B)",
+            Pt => "Índice (Ctrl+B)",
+        },
+        Indietro => match l {
+            It => "Indietro (Alt+←)",
+            En => "Back (Alt+←)",
+            De => "Zurück (Alt+←)",
+            Es => "Atrás (Alt+←)",
+            Fr => "Précédent (Alt+←)",
+            Pt => "Anterior (Alt+←)",
+        },
+        Avanti => match l {
+            It => "Avanti (Alt+→)",
+            En => "Forward (Alt+→)",
+            De => "Vorwärts (Alt+→)",
+            Es => "Adelante (Alt+→)",
+            Fr => "Suivant (Alt+→)",
+            Pt => "Seguinte (Alt+→)",
         },
     }
 }

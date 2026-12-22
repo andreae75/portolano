@@ -1,5 +1,5 @@
 //! Quello che windows-reactor non offre e chiediamo direttamente a Windows:
-//! i tasti, Ctrl+rotella, i file trascinati, lo schermo intero.
+//! i tasti, Ctrl+rotella, i tasti indietro e avanti del mouse, i file trascinati, lo schermo intero.
 //! (La rotella da sola e PagSu/PagGiù fanno scorrere le pagine: ci pensa WinUI.)
 
 use std::path::PathBuf;
@@ -15,17 +15,19 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, VIRTUAL_KEY, VK_ADD, VK_CONTROL, VK_ESCAPE, VK_F5, VK_F11,
-    VK_NUMPAD0, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_SUBTRACT,
+    VK_LEFT, VK_NUMPAD0, VK_OEM_MINUS, VK_OEM_PLUS, VK_RETURN, VK_RIGHT, VK_SUBTRACT,
 };
-use windows::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
+use windows::Win32::UI::Shell::{
+    DragAcceptFiles, DragFinish, DragQueryFileW, HDROP, ShellExecuteW,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, EnumChildWindows, EnumThreadWindows, GWL_STYLE, GetClientRect,
     GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, HWND_TOP, IsWindowVisible, MSG,
-    MSLLHOOKSTRUCT, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SetWindowLongPtrW,
+    MSLLHOOKSTRUCT, PM_REMOVE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SetWindowLongPtrW,
     SetWindowPos, SetWindowsHookExW, WH_GETMESSAGE, WH_MOUSE_LL, WM_DROPFILES, WM_KEYDOWN,
-    WM_MOUSEWHEEL, WM_NULL, WM_SYSKEYDOWN, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    WM_MOUSEWHEEL, WM_NULL, WM_SYSKEYDOWN, WM_XBUTTONUP, WS_OVERLAPPEDWINDOW, WS_POPUP,
 };
-use windows::core::BOOL;
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Comando {
@@ -42,6 +44,16 @@ pub enum Comando {
     ZoomPiu,
     ZoomMeno,
     ZoomVia,
+    /// Alt+← e Alt+→, o i tasti laterali del mouse.
+    Indietro,
+    Avanti,
+    /// Ctrl+B: mostra o nasconde l'indice.
+    Indice,
+    /// Lo scorrimento delle pagine, in percentuale, e quanta parte se ne vede (da `scorri`).
+    Posizione {
+        percento: f64,
+        vista: f64,
+    },
 }
 
 /// Lo spazio dentro la finestra, in pixel indipendenti dalla scala dello schermo.
@@ -79,6 +91,20 @@ pub fn accetta_file() {
     }
 }
 
+/// Apre un indirizzo web o di posta con il programma di Windows.
+pub fn apri_indirizzo(indirizzo: &str) {
+    unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &HSTRING::from(indirizzo),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
+
 /// Il primo file rilasciato; libera la memoria del rilascio.
 unsafe fn rilasciato(rilascio: HDROP) -> Option<PathBuf> {
     unsafe {
@@ -90,7 +116,7 @@ unsafe fn rilasciato(rilascio: HDROP) -> Option<PathBuf> {
 }
 
 /// La finestra principale di questo thread (quella visibile).
-fn finestra() -> Option<HWND> {
+pub fn finestra() -> Option<HWND> {
     unsafe extern "system" fn una(h: HWND, trovata: LPARAM) -> BOOL {
         unsafe {
             if IsWindowVisible(h).as_bool() {
@@ -149,6 +175,7 @@ fn comando(m: &MSG) -> Option<Comando> {
                 VK_OEM_MINUS | VK_SUBTRACT if ctrl => Some(Comando::ZoomMeno),
                 VIRTUAL_KEY(0x30) | VK_NUMPAD0 if ctrl => Some(Comando::ZoomVia),
                 VIRTUAL_KEY(0x4F) if ctrl => Some(Comando::Apri),
+                VIRTUAL_KEY(0x42) if ctrl => Some(Comando::Indice),
                 _ => None,
             }
         }
@@ -178,6 +205,16 @@ unsafe extern "system" fn rotella(codice: i32, wparam: WPARAM, lparam: LPARAM) -
             }
             return LRESULT(1);
         }
+        if codice >= 0
+            && wparam.0 == WM_XBUTTONUP as usize
+            && finestra().is_some_and(|h| GetForegroundWindow() == h)
+        {
+            match (*(lparam.0 as *const MSLLHOOKSTRUCT)).mouseData >> 16 {
+                1 => invia(Comando::Indietro),
+                2 => invia(Comando::Avanti),
+                _ => {}
+            }
+        }
         CallNextHookEx(None, codice, wparam, lparam)
     }
 }
@@ -201,6 +238,16 @@ unsafe extern "system" fn gancio(codice: i32, wparam: WPARAM, lparam: LPARAM) ->
                 if let Some(tx) = INVIA.get() {
                     let _ = tx.lock().map(|tx| tx.send(Comando::SchermoIntero));
                 }
+            } else if messaggio.message == WM_SYSKEYDOWN
+                && [VK_LEFT, VK_RIGHT].contains(&VIRTUAL_KEY(messaggio.wParam.0 as u16))
+            {
+                let c = if VIRTUAL_KEY(messaggio.wParam.0 as u16) == VK_LEFT {
+                    Comando::Indietro
+                } else {
+                    Comando::Avanti
+                };
+                messaggio.message = WM_NULL;
+                invia(c);
             } else if let Some(c) = comando(messaggio) {
                 if let Some(tx) = INVIA.get() {
                     let _ = tx.lock().map(|tx| tx.send(c));

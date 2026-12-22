@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 anyhow = "1"
 rustbox = { git = "https://github.com/andreae75/rustbox" }
+pulldown-cmark = { version = "0.13", default-features = false }
 markdown-to-typst = { version = "0.3", features = ["bundled-typst"] }
 typst = "0.15"
 typst-as-lib = { version = "0.17", features = ["typst-kit-fonts", "typst-kit-embed-fonts"] }
